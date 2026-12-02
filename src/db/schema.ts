@@ -16,6 +16,9 @@ import {
   pgSchema,
 } from "drizzle-orm/pg-core";
 import { relations } from "drizzle-orm";
+// Type-only imports (erased at runtime) so Drizzle Kit can load this file without path aliases.
+import type { WorkingDay } from "../lib/scheduling/calendar";
+import type { ScheduleSummary, ScheduleWarning } from "../lib/scheduling/engine";
 
 // ---------------------------------------------------------------------------
 // Enums
@@ -539,6 +542,10 @@ export const tasks = pgTable("tasks", {
   dueDate: timestamp("due_date", { withTimezone: true }),
   estimatedMinutes: integer("estimated_minutes"),
   actualMinutes: integer("actual_minutes").notNull().default(0),
+  // Auto-scheduling result (separate from the user-defined start/due dates).
+  scheduledStart: timestamp("scheduled_start", { withTimezone: true }),
+  scheduledEnd: timestamp("scheduled_end", { withTimezone: true }),
+  schedulePinned: boolean("schedule_pinned").notNull().default(false),
   position: real("position").notNull().default(0),
   completedAt: timestamp("completed_at", { withTimezone: true }),
   deletedAt: timestamp("deleted_at", { withTimezone: true }),
@@ -551,6 +558,7 @@ export const tasks = pgTable("tasks", {
   index("tasks_workspace_idx").on(t.workspaceId),
   index("tasks_parent_idx").on(t.parentTaskId),
   index("tasks_due_date_idx").on(t.dueDate),
+  index("tasks_scheduled_start_idx").on(t.workspaceId, t.scheduledStart),
 ]);
 
 export const taskRecurrenceRules = pgTable("task_recurrence_rules", {
@@ -691,6 +699,71 @@ export const taskReminderEvents = pgTable("task_reminder_events", {
     t.dueAt,
   ),
   index("task_reminder_events_user_idx").on(t.workspaceId, t.userId, t.notifiedAt),
+]);
+
+// ---------------------------------------------------------------------------
+// Auto-scheduling
+// ---------------------------------------------------------------------------
+export const workspaceSchedulingSettings = pgTable("workspace_scheduling_settings", {
+  workspaceId: uuid("workspace_id").primaryKey().references(() => workspaces.id, { onDelete: "cascade" }),
+  timezone: varchar("timezone", { length: 60 }).notNull().default("Asia/Tehran"),
+  workingDays: jsonb("working_days").$type<WorkingDay[]>().notNull(),
+  holidays: jsonb("holidays").$type<string[]>().notNull().default([]),
+  defaultTaskMinutes: integer("default_task_minutes").notNull().default(60),
+  autoAssign: boolean("auto_assign").notNull().default(false),
+  allowOvertime: boolean("allow_overtime").notNull().default(false),
+  horizonDays: integer("horizon_days").notNull().default(120),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+export type ScheduleRunOptions = {
+  projectId: string | null;
+  autoAssign: boolean;
+  allowOvertime: boolean;
+  ordering: string;
+  horizonDays: number;
+  defaultTaskMinutes: number;
+  startFrom: string;
+};
+
+export const scheduleRuns = pgTable("schedule_runs", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  workspaceId: uuid("workspace_id").notNull().references(() => workspaces.id, { onDelete: "cascade" }),
+  projectId: uuid("project_id").references(() => projects.id, { onDelete: "set null" }),
+  createdBy: uuid("created_by").references(() => users.id, { onDelete: "set null" }),
+  /** proposed | applied | reverted */
+  status: varchar("status", { length: 20 }).notNull().default("proposed"),
+  options: jsonb("options").$type<ScheduleRunOptions>().notNull(),
+  summary: jsonb("summary").$type<ScheduleSummary>().notNull(),
+  warnings: jsonb("warnings").$type<ScheduleWarning[]>().notNull().default([]),
+  appliedAt: timestamp("applied_at", { withTimezone: true }),
+  revertedAt: timestamp("reverted_at", { withTimezone: true }),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [index("schedule_runs_workspace_idx").on(t.workspaceId, t.createdAt)]);
+
+export const scheduleRunItems = pgTable("schedule_run_items", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  runId: uuid("run_id").notNull().references(() => scheduleRuns.id, { onDelete: "cascade" }),
+  taskId: uuid("task_id").notNull().references(() => tasks.id, { onDelete: "cascade" }),
+  taskTitle: varchar("task_title", { length: 220 }).notNull(),
+  /** scheduled | pinned | skipped | unscheduled */
+  status: varchar("status", { length: 20 }).notNull(),
+  previousStart: timestamp("previous_start", { withTimezone: true }),
+  previousEnd: timestamp("previous_end", { withTimezone: true }),
+  previousAssigneeId: uuid("previous_assignee_id").references(() => users.id, { onDelete: "set null" }),
+  scheduledStart: timestamp("scheduled_start", { withTimezone: true }),
+  scheduledEnd: timestamp("scheduled_end", { withTimezone: true }),
+  assigneeId: uuid("assignee_id").references(() => users.id, { onDelete: "set null" }),
+  autoAssigned: boolean("auto_assigned").notNull().default(false),
+  durationMinutes: integer("duration_minutes").notNull().default(0),
+  deadline: timestamp("deadline", { withTimezone: true }),
+  lateByMinutes: integer("late_by_minutes").notNull().default(0),
+  warnings: jsonb("warnings").$type<ScheduleWarning[]>().notNull().default([]),
+  reason: varchar("reason", { length: 120 }),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [
+  uniqueIndex("schedule_run_items_run_task_idx").on(t.runId, t.taskId),
+  index("schedule_run_items_task_idx").on(t.taskId),
 ]);
 
 // ---------------------------------------------------------------------------

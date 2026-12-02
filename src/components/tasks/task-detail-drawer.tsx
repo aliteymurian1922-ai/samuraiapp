@@ -3,7 +3,7 @@
 import { useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { Trash2, Plus, Play, Square, Check } from "lucide-react";
+import { Trash2, Plus, Play, Square, Check, CalendarClock, Pin } from "lucide-react";
 import { useUIStore } from "@/stores/ui-store";
 import { useTask, useMembers } from "@/hooks/use-data";
 import { useProjectStatuses } from "@/hooks/use-data";
@@ -16,7 +16,7 @@ import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
-import { formatJalaliDate, relativeTimeFa } from "@/lib/date";
+import { formatJalaliDate, formatJalaliDateTime, relativeTimeFa } from "@/lib/date";
 
 const PRIORITY_LABELS: Record<string, string> = { critical: "بحرانی", high: "بالا", medium: "متوسط", low: "پایین" };
 const PRIORITY_VARIANT: Record<string, "danger" | "warning" | "primary" | "default"> = {
@@ -262,6 +262,42 @@ function TaskDetailBody({ taskId }: { taskId: string }) {
             {runningEntry ? <Square className="size-3.5" /> : <Play className="size-3.5" />}
             {runningEntry ? "توقف تایمر" : "شروع تایمر"}
           </Button>
+        </div>
+
+        <div className="mt-3 rounded-xl border border-(--color-border) bg-white px-3 py-2.5">
+          <div className="flex items-center gap-1.5 text-xs text-(--color-muted)">
+            <CalendarClock className="size-3.5 shrink-0 text-(--color-primary)" />
+            <span className="font-medium text-(--color-text)">زمان‌بندی خودکار: </span>
+            {task.scheduledStart && task.scheduledEnd ? (
+              <span>
+                {formatJalaliDateTime(task.scheduledStart)} تا {formatJalaliDateTime(task.scheduledEnd)}
+              </span>
+            ) : (
+              <span>تنظیم نشده</span>
+            )}
+          </div>
+          {task.scheduledStart && (
+            <div className="mt-2 flex flex-wrap items-center gap-2">
+              <Button
+                size="sm"
+                variant="secondary"
+                onClick={() => patchTask({ schedulePinned: !task.schedulePinned })}
+              >
+                <Pin className="size-3.5" />
+                {task.schedulePinned ? "لغو تثبیت" : "تثبیت این زمان"}
+              </Button>
+              <Button
+                size="sm"
+                variant="ghost"
+                onClick={() => patchTask({ scheduledStart: null, scheduledEnd: null, schedulePinned: false })}
+              >
+                پاک کردن زمان‌بندی
+              </Button>
+            </div>
+          )}
+          <p className="mt-1.5 text-[11px] text-slate-400">
+            وظایف تثبیت‌شده در زمان‌بندی خودکار جابه‌جا نمی‌شوند.
+          </p>
         </div>
 
         <div className="mt-5">

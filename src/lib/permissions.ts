@@ -28,6 +28,8 @@ export type Capability =
   | "meeting.create"
   | "meeting.delete"
   | "report.view"
+  | "schedule.view"
+  | "schedule.manage"
   | "ai.use"
   | "ai.write_actions"
   | "settings.manage";
@@ -69,6 +71,8 @@ const CAPABILITY_MIN_ROLE: Record<Capability, number> = {
   "meeting.create": ROLE_RANK.member,
   "meeting.delete": ROLE_RANK.manager,
   "report.view": ROLE_RANK.member,
+  "schedule.view": ROLE_RANK.viewer,
+  "schedule.manage": ROLE_RANK.manager,
   "ai.use": ROLE_RANK.viewer,
   "ai.write_actions": ROLE_RANK.member,
   "settings.manage": ROLE_RANK.admin,
