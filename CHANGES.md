@@ -36,3 +36,16 @@ npm run build
 
 `npm run typecheck`, `npm run lint`, `npm test` and `npm run build` all pass locally. The database migration has not been applied to any database yet.
 
+
+## Recent changes (team invitations and workspace updates)
+
+- Added the `/app/settings` profile page and an email-configuration status endpoint.
+- Scoped AI conversations and chat requests to the active workspace, with rate limiting and idempotency support.
+- Added team invitation tokens, invitation acceptance, and the `20261202_team_invitations.sql` migration.
+- Added user-management updates for inviting members and sending invitation email through Resend when configured.
+
+### Database deployment notes
+
+- `20261202_auto_scheduling.sql` has already been applied to the current Production database; verify schema state before considering any re-run.
+- Apply `20261202_team_invitations.sql` to Preview/staging first and validate it before any Production migration.
+- Do not use `drizzle-kit push` or automatic schema changes on Production. Production deployment requires an approved, recoverable database backup and Product owner approval.

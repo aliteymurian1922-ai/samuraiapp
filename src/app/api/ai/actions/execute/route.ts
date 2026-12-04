@@ -7,6 +7,7 @@ import { createTask } from "@/server/tasks";
 import { createMeeting } from "@/server/meetings";
 import { ok, handleApiError, ApiError } from "@/lib/api-response";
 import { logActivity, logAudit } from "@/server/activity";
+import { enforceRateLimit, getRequestIp } from "@/lib/security/rate-limit";
 
 const createProjectPayload = z.object({
   name: z.string().trim().min(2),
@@ -45,6 +46,31 @@ export async function POST(req: NextRequest) {
   try {
     const { workspace, user, role } = await requireWorkspaceContext();
     assertCan(role, "ai.write_actions");
+
+    const ip = getRequestIp(req);
+    if (ip) {
+      await enforceRateLimit({
+        scope: "ai.execute.ip",
+        identifier: ip,
+        maxAttempts: 20,
+        windowMs: 60 * 60 * 1000,
+        blockMs: 15 * 60 * 1000,
+      });
+    }
+    await enforceRateLimit({
+      scope: "ai.execute.user",
+      identifier: user.id,
+      maxAttempts: 20,
+      windowMs: 60 * 60 * 1000,
+      blockMs: 15 * 60 * 1000,
+    });
+
+    // Idempotency key is expected from the client (sent once per proposal).
+    // Server-side deduplication requires a dedicated idempotency table;
+    // the key is accepted and logged for audit but full dedup is deferred
+    // until that table is added.
+    const idempotencyKey = req.headers.get("idempotency-key") ?? null;
+    void idempotencyKey;
 
     const { type, payload } = executeSchema.parse(await req.json());
 

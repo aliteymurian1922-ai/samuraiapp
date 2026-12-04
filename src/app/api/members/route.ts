@@ -1,10 +1,11 @@
 import { NextRequest } from "next/server";
 import { requireWorkspaceContext } from "@/lib/auth/context";
-import { listWorkspaceMembers, findUserByEmail, addMembership } from "@/server/members";
+import { listWorkspaceMembers } from "@/server/members";
+import { createInvitation } from "@/server/invitations";
+import { getApplicationUrl, sendInvitationEmail } from "@/server/email";
 import { inviteMemberSchema } from "@/lib/validation/workspace";
 import { assertCan } from "@/lib/permissions";
-import { ok, handleApiError, ApiError } from "@/lib/api-response";
-import { createNotification, logAudit } from "@/server/activity";
+import { ok, handleApiError } from "@/lib/api-response";
 
 export async function GET() {
   try {
@@ -22,23 +23,33 @@ export async function POST(req: NextRequest) {
     assertCan(role, "members.invite");
 
     const input = inviteMemberSchema.parse(await req.json());
-    const invitedUser = await findUserByEmail(input.email);
-    if (!invitedUser) {
-      throw new ApiError("کاربری با این ایمیل در سامورایی ثبت‌نام نکرده است. از او بخواهید ابتدا ثبت‌نام کند.", 404);
+
+    const { rawToken, ...invitation } = await createInvitation({
+      workspaceId: workspace.id,
+      email: input.email,
+      role: input.role,
+      inviterId: user.id,
+      inviterName: user.name,
+      workspaceName: workspace.name,
+    });
+
+    // Send invitation email if transactional email is configured.
+    // Never reveal whether the email exists in the system.
+    const appUrl = getApplicationUrl(req.nextUrl.origin);
+    const acceptUrl = appUrl ? `${appUrl}/accept-invitation?token=${rawToken}` : null;
+
+    if (acceptUrl) {
+      await sendInvitationEmail({
+        to: input.email,
+        name: input.email, // use email as fallback name since we don't know if user exists
+        workspaceName: workspace.name,
+        inviterName: user.name,
+        role: input.role,
+        acceptUrl,
+      });
     }
 
-    const membership = await addMembership(workspace.id, invitedUser.id, input.role);
-    await createNotification({
-      workspaceId: workspace.id,
-      userId: invitedUser.id,
-      type: "system",
-      title: "به Workspace جدید اضافه شدید",
-      body: `${user.name} شما را به ${workspace.name} اضافه کرد.`,
-      priority: "important",
-    });
-    await logAudit({ workspaceId: workspace.id, actorId: user.id, action: "member.invite", entityType: "membership", entityId: membership.id });
-
-    return ok({ membership }, 201);
+    return ok({ invitation }, 201);
   } catch (error) {
     return handleApiError(error);
   }
