@@ -175,6 +175,26 @@ export const memberships = pgTable("memberships", {
 ]);
 
 // ---------------------------------------------------------------------------
+// Team invitations
+// ---------------------------------------------------------------------------
+export const invitationTokens = pgTable("invitation_tokens", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  workspaceId: uuid("workspace_id").notNull().references(() => workspaces.id, { onDelete: "cascade" }),
+  email: varchar("email", { length: 255 }).notNull(),
+  role: membershipRoleEnum("role").notNull().default("member"),
+  tokenHash: varchar("token_hash", { length: 255 }).notNull(),
+  inviterId: uuid("inviter_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+  usedAt: timestamp("used_at", { withTimezone: true }),
+  revokedAt: timestamp("revoked_at", { withTimezone: true }),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [
+  uniqueIndex("invitation_tokens_token_hash_idx").on(t.tokenHash),
+  index("invitation_tokens_workspace_email_idx").on(t.workspaceId, t.email),
+  index("invitation_tokens_expires_idx").on(t.expiresAt),
+]);
+
+// ---------------------------------------------------------------------------
 // CRM
 // ---------------------------------------------------------------------------
 export const crmCompanies = pgTable("crm_companies", {
