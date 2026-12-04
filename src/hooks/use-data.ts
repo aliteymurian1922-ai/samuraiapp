@@ -46,6 +46,9 @@ export type TaskRow = {
   dueDate: string | null;
   startDate: string | null;
   estimatedMinutes: number | null;
+  scheduledStart: string | null;
+  scheduledEnd: string | null;
+  schedulePinned: boolean;
   position: number;
   parentTaskId: string | null;
   createdAt: string;

@@ -9,7 +9,7 @@ import { toPersianDigits, cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { ChevronRight, ChevronLeft, Plus, Video } from "lucide-react";
+import { ChevronRight, ChevronLeft, Plus, Video, Clock } from "lucide-react";
 import type { TaskRow } from "@/hooks/use-data";
 import { useTasks, useMeetings } from "@/hooks/use-data";
 
@@ -34,6 +34,17 @@ export default function CalendarPage() {
     return map;
   }, [tasksData]);
 
+  // Tasks placed by the auto-scheduling engine, grouped by their scheduled day.
+  const scheduledByDay = useMemo(() => {
+    const map = new Map<string, TaskRow[]>();
+    for (const t of tasksData?.tasks ?? []) {
+      if (!t.scheduledStart) continue;
+      const key = new Date(t.scheduledStart).toDateString();
+      map.set(key, [...(map.get(key) ?? []), t]);
+    }
+    return map;
+  }, [tasksData]);
+
   const meetingsByDay = useMemo(() => {
     const map = new Map<string, { id: string; title: string; startTime: string }[]>();
     for (const m of meetingsData?.meetings ?? []) {
@@ -53,7 +64,7 @@ export default function CalendarPage() {
       <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
         <div>
           <h1 className="text-lg font-bold">تقویم</h1>
-          <p className="text-xs text-(--color-muted)">وظایف و جلسات بر اساس تقویم شمسی</p>
+          <p className="text-xs text-(--color-muted)">جلسات، زمان‌بندی‌های خودکار و مهلت وظایف بر اساس تقویم شمسی</p>
         </div>
         <Button size="sm" onClick={() => setCreateMeetingOpen(true)}><Plus className="size-4" /> جلسه جدید</Button>
       </div>
@@ -80,7 +91,12 @@ export default function CalendarPage() {
           {grid.days.map(({ jd, date }) => {
             const isToday = date.toDateString() === today.toDateString();
             const dayTasks = tasksByDay.get(date.toDateString()) ?? [];
+            const dayScheduled = scheduledByDay.get(date.toDateString()) ?? [];
             const dayMeetings = meetingsByDay.get(date.toDateString()) ?? [];
+            const hiddenCount =
+              Math.max(0, dayMeetings.length - 1) +
+              Math.max(0, dayScheduled.length - 2) +
+              Math.max(0, dayTasks.length - 1);
             return (
               <div
                 key={jd}
@@ -96,12 +112,17 @@ export default function CalendarPage() {
                       <Video className="size-2.5 shrink-0" /> {m.title}
                     </div>
                   ))}
-                  {dayTasks.slice(0, 2).map((t) => (
+                  {dayScheduled.slice(0, 2).map((t) => (
+                    <button key={`scheduled-${t.id}`} onClick={() => setActiveTaskId(t.id)} className="flex w-full items-center gap-1 truncate rounded-md bg-(--color-primary-soft) px-1 py-0.5 text-right text-[10px] text-(--color-primary) hover:brightness-95">
+                      <Clock className="size-2.5 shrink-0" /> {t.title}
+                    </button>
+                  ))}
+                  {dayTasks.slice(0, 1).map((t) => (
                     <button key={t.id} onClick={() => setActiveTaskId(t.id)} className="block w-full truncate rounded-md bg-slate-100 px-1 py-0.5 text-right text-[10px] text-(--color-text) hover:bg-slate-200">
                       {t.title}
                     </button>
                   ))}
-                  {dayTasks.length > 2 && <Badge variant="outline" className="text-[9px]">+{toPersianDigits(dayTasks.length - 2)}</Badge>}
+                  {hiddenCount > 0 && <Badge variant="outline" className="text-[9px]">+{toPersianDigits(hiddenCount)}</Badge>}
                 </div>
               </div>
             );

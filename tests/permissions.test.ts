@@ -17,4 +17,11 @@ describe("permissions", () => {
     expect(isAtLeast("admin", "manager")).toBe(true);
     expect(isAtLeast("member", "manager")).toBe(false);
   });
+
+  it("lets managers run auto-scheduling but keeps members read-only", () => {
+    expect(can("manager", "schedule.manage")).toBe(true);
+    expect(can("member", "schedule.manage")).toBe(false);
+    expect(can("member", "schedule.view")).toBe(true);
+    expect(can("viewer", "schedule.view")).toBe(true);
+  });
 });

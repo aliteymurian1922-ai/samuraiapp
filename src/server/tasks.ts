@@ -42,6 +42,9 @@ const taskSelect = {
   dueDate: tasks.dueDate,
   estimatedMinutes: tasks.estimatedMinutes,
   actualMinutes: tasks.actualMinutes,
+  scheduledStart: tasks.scheduledStart,
+  scheduledEnd: tasks.scheduledEnd,
+  schedulePinned: tasks.schedulePinned,
   position: tasks.position,
   completedAt: tasks.completedAt,
   createdAt: tasks.createdAt,
@@ -205,6 +208,13 @@ export async function updateTask(taskId: string, input: UpdateTaskInput) {
   if (input.dueDate !== undefined) patch.dueDate = input.dueDate ? new Date(input.dueDate) : null;
   if (input.estimatedMinutes !== undefined) patch.estimatedMinutes = input.estimatedMinutes;
   if (input.position !== undefined) patch.position = input.position;
+  if (input.scheduledStart !== undefined) {
+    patch.scheduledStart = input.scheduledStart ? new Date(input.scheduledStart) : null;
+  }
+  if (input.scheduledEnd !== undefined) {
+    patch.scheduledEnd = input.scheduledEnd ? new Date(input.scheduledEnd) : null;
+  }
+  if (input.schedulePinned !== undefined) patch.schedulePinned = input.schedulePinned;
 
   if (input.statusId !== undefined) {
     patch.statusId = input.statusId;

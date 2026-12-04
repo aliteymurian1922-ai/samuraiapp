@@ -21,3 +21,18 @@ npm run lint
 npm test
 npm run build
 ```
+
+## Phase 4 — advanced auto-scheduling
+
+- Added a pure scheduling engine (`src/lib/scheduling/engine.ts`) that orders ready tasks topologically, respects dependencies, start dates, working windows, meetings and pinned tasks, derives daily/weekly caps from each member's weekly capacity, optionally auto-assigns unassigned tasks, and reports warnings plus per-member utilization.
+- Added a working calendar (`src/lib/scheduling/calendar.ts`, `timezone.ts`) with timezone-aware working days/windows, holidays, default task duration and horizon; default calendar is Asia/Tehran, Saturday–Wednesday full days, Thursday half day, Friday off.
+- Added scheduling tables (`workspace_scheduling_settings`, `schedule_runs`, `schedule_run_items`) and task columns (`scheduled_start`, `scheduled_end`, `schedule_pinned`). Apply with `migrations/20261202_auto_scheduling.sql` (idempotent) or `npm run db:push`.
+- Added `schedule.view` / `schedule.manage` permissions (viewers can read, managers and above can create, apply, revert and discard).
+- Added API routes under `/api/scheduling` for settings, proposal creation, run listing/detail, apply, revert and discard. Proposals only touch open tasks, never change anything until applied, and apply/revert skip tasks whose schedule changed in the meantime.
+- Added the `/app/scheduling` page (proposal builder, timeline, member load, task details, run history), a working-calendar settings dialog, scheduled slots on the calendar page, and pin/clear controls in the task drawer.
+- Added Vitest coverage for the calendar, engine, validation schemas and scheduling permissions.
+
+### Local verification
+
+`npm run typecheck`, `npm run lint`, `npm test` and `npm run build` all pass locally. The database migration has not been applied to any database yet.
+
