@@ -10,9 +10,19 @@
 - Added Vitest coverage for permissions, project risk scoring, and workload classification.
 - Added project README with local setup and quality-control commands.
 
-## Verification limitation
+## Recent changes (this session)
 
-Dependency installation could not finish in the isolated execution environment because outbound package installation timed out. Run the following after cloning/pushing on a machine with npm registry access:
+- **Settings page (`/app/settings`)**: User profile management (name, language, timezone, avatar color) connected to existing menu links. PATCH `/api/auth/me` for updates, GET `/api/settings/email-status` for checking transactional email configuration. RTL-compatible, mobile-responsive.
+- **AI conversation workspace scoping**: Added `workspaceId` check to AI conversation `[id]` route and chat route so users can only access conversations within their active Workspace.
+- **Team invitations**: New `invitation_tokens` table with hashed tokens, 7-day expiry, revocation support. `POST /api/members` now creates invitations (sends email via Resend if configured). `POST /api/invitations/[token]/accept` accepts invitations — existing users added directly, new users mark invitation for later claim. No account enumeration through API.
+- **AI rate limiting**: Per-IP and per-user rate limits on AI chat (`/api/ai/chat`) and action execution (`/api/ai/actions/execute`).
+- **AI idempotency**: `Idempotency-Key` header support on action execution endpoint for client-side deduplication.
+- **Migrations**: `migrations/20261202_team_invitations.sql` (idempotent, safe to re-run).
+- **Scheduling engine** (previous session): Timezone-aware auto-scheduling, working calendar, 6 API routes, `/app/scheduling` UI, calendar and task-drawer integration.
+
+## Verification
+
+Run the following after cloning/pushing on a machine with npm registry access:
 
 ```bash
 npm install
@@ -21,3 +31,20 @@ npm run lint
 npm test
 npm run build
 ```
+
+## Missing configuration for Production
+
+The following environment variables must be set in Vercel (or production) for full functionality:
+
+| Variable | Purpose | Required for |
+|---|---|---|
+| `RESEND_API_KEY` | Transactional email (Resend) | Password reset, team invitations |
+| `EMAIL_FROM` | Verified sender email address | Password reset, team invitations |
+| `APP_URL` | Canonical public URL for email links | Password reset, team invitations |
+| `OPENAI_API_KEY` | Samurai AI provider | AI chat and action proposals |
+| `BLOB_READ_WRITE_TOKEN` | File attachments storage | File uploads (future) |
+
+Without `RESEND_API_KEY` + `EMAIL_FROM`, password reset and invitations work in development (reset URL shown in API response) but are disabled in production (tokens revoked if email not delivered).
+
+Without `OPENAI_API_KEY`, Samurai AI returns a "provider not configured" error; all other app features work normally.
+
